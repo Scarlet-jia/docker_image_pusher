@@ -1,42 +1,65 @@
-- name: Sync images with clean
-  run: |
-    set -e
-    # 前置抢空间
-    sudo rm -rf /usr/share/dotnet
-    sudo rm -rf /opt/ghc
-    sudo rm -rf "$AGENT_TOOLSDIRECTORY"
-    df -h
+name: Docker Image Sync
 
-    while IFS= read -r line || [ -n "$line" ]; do
-        [[ -z "$line" ]] && continue
-        if echo "$line" | grep -q '^\s*#'; then
-            continue
-        fi
+on:
+  push:
+    branches: [ main ]
 
-        echo "===== Start process: $line ====="
-        platform=$(echo "$line" | awk -F'--platform[ =]' '{if (NF>1) print $2}' | awk '{print $1}')
-        image=$(echo "$line" | awk '{print $NF}')
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-        echo "Platform: $platform"
-        echo "Source image: $image"
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
 
-        if [ -n "$platform" ]; then
-            docker pull --platform "$platform" "$image"
-        else
-            docker pull "$image"
-        fi
+      - name: Login to ACR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.ALIYUN_REGISTRY }}
+          username: ${{ secrets.ALIYUN_USER }}
+          password: ${{ secrets.ALIYUN_PWD }}
 
-        image_name_tag=$(echo "$image" | awk -F'/' '{print $NF}')
-        new_image="${ALIYUN_REGISTRY}/${ALIYUN_NAME_SPACE}/${image_name_tag}"
+      - name: Sync images with clean
+        run: |
+          set -e
+          # 前置抢空间
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          df -h
 
-        echo "Tag to $new_image"
-        docker tag "$image" "$new_image"
-        echo "Push $new_image"
-        docker push "$new_image"
+          while IFS= read -r line || [ -n "$line" ]; do
+              [[ -z "$line" ]] && continue
+              if echo "$line" | grep -q '^\s*#'; then
+                  continue
+              fi
 
-        # 立刻清理，释放磁盘
-        docker rmi "$image" "$new_image" || true
-        docker system prune -f
-        df -h
-        echo "===== Done $line ====="
-    done < images.txt
+              echo "===== Start process: $line ====="
+              platform=$(echo "$line" | awk -F'--platform[ =]' '{if (NF>1) print $2}' | awk '{print $1}')
+              image=$(echo "$line" | awk '{print $NF}')
+
+              echo "Platform: $platform"
+              echo "Source image: $image"
+
+              if [ -n "$platform" ]; then
+                  docker pull --platform "$platform" "$image"
+              else
+                  docker pull "$image"
+              fi
+
+              image_name_tag=$(echo "$image" | awk -F'/' '{print $NF}')
+              new_image="${{ secrets.ALIYUN_REGISTRY }}/${{ secrets.ALIYUN_NAME_SPACE }}/${image_name_tag}"
+
+              echo "Tag to $new_image"
+              docker tag "$image" "$new_image"
+              echo "Push $new_image"
+              docker push "$new_image"
+
+              # 立刻清理释放磁盘
+              docker rmi "$image" "$new_image" || true
+              docker system prune -f
+              df -h
+              echo "===== Done $line ====="
+          done < images.txt
