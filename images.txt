@@ -1,6 +1,17 @@
-nginx
-#支持私库
-k8s.gcr.io/kube-state-metrics/kube-state-metrics:v2.0.0
+# Dify 核心镜像
+langgenius/dify-api:latest
+langgenius/dify-web:latest
+langgenius/dify-sandbox:latest
+
+# 向量库
+semitechnologies/weaviate:1.25.0
+
+# Dify 依赖
+postgres:15-alpine
+redis:7-alpine
+
+# nginx
+nginx:1.28.3
+
+# alist
 xhofe/alist:latest
-#支持指定架构
---platform=linux/arm64 xiaoyaliu/alist
