@@ -1,1 +1,2 @@
-postgres:15-alpine
+langgenius/dify-api:latest
+langgenius/dify-web:latest
